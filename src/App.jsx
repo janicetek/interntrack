@@ -226,12 +226,12 @@ function ProfileEditModal({ profile, onSave, onClose, uploadAvatar }) {
 
 function TodoPage({ todos, onAdd, onToggle, onDelete }) {
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ title: "", notes: "", deadline: "" });
+  const [form, setForm] = useState({ title: "", notes: "", deadline: "", is_weekly: false });
 
   const handleAdd = async () => {
     if (!form.title.trim()) return;
-    await onAdd({ title: form.title, notes: form.notes, deadline: form.deadline || null, is_done: false });
-    setForm({ title: "", notes: "", deadline: "" });
+    await onAdd({ title: form.title, notes: form.notes, deadline: form.deadline || null, is_done: false, is_weekly: form.is_weekly });
+    setForm({ title: "", notes: "", deadline: "", is_weekly: false });
     setShowForm(false);
   };
 
@@ -254,7 +254,10 @@ function TodoPage({ todos, onAdd, onToggle, onDelete }) {
       <input type="checkbox" checked={task.is_done} onChange={e => onToggle(task.id, e.target.checked)}
         style={{width:18,height:18,marginTop:2,cursor:"pointer",accentColor:"#1E3A5F"}} />
       <div style={{flex:1}}>
-        <div style={{fontSize:14,fontWeight:600,color:"#0F172A",textDecoration:task.is_done?"line-through":"none"}}>{task.title}</div>
+        <div style={{fontSize:14,fontWeight:600,color:"#0F172A",textDecoration:task.is_done?"line-through":"none",display:"flex",alignItems:"center",gap:6}}>
+  {task.title}
+  {task.is_weekly && <span style={{fontSize:11,background:"#EEF2FF",color:"#6366F1",borderRadius:6,padding:"1px 7px",fontWeight:700}}>🔁 Weekly</span>}
+        </div>
         {task.notes && <div style={{fontSize:12,color:"#94A3B8",marginTop:2}}>{task.notes}</div>}
         {task.deadline && <div style={{marginTop:4}}><DeadlineBadge date={task.deadline} /></div>}
       </div>
@@ -273,7 +276,7 @@ function TodoPage({ todos, onAdd, onToggle, onDelete }) {
   );
 
   return (
-    <div style={{width:"100%",maxWidth:"100%",boxSizing:"border-box"}}>
+    <div style={{width:"100%"}}>
       {/* Progress Bar */}
       <div style={{background:"white",borderRadius:14,padding:20,marginBottom:20,boxShadow:"0 1px 6px rgba(0,0,0,0.06)",width:"100%",boxSizing:"border-box"}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
@@ -287,11 +290,11 @@ function TodoPage({ todos, onAdd, onToggle, onDelete }) {
       {/* Add Task Button */}
       {!showForm ? (
         <button onClick={() => setShowForm(true)}
-        style={{width:"100%",padding:"14px",borderRadius:12,border:"2px dashed #CBD5E1",background:"white",fontSize:14,fontWeight:700,cursor:"pointer",color:"#64748B",marginBottom:20,transition:"all 0.15s"}}>
+          style={{width:"100%",padding:"14px",borderRadius:12,border:"2px dashed #CBD5E1",background:"white",fontSize:14,fontWeight:700,cursor:"pointer",color:"#64748B",marginBottom:20,transition:"all 0.15s"}}>
           + Add New Task
         </button>
       ) : (
-        <div style={{background:"white",borderRadius:14,padding:20,marginBottom:20,boxShadow:"0 1px 6px rgba(0,0,0,0.06)"}}>
+        <div style={{background:"white",borderRadius:14,padding:20,marginBottom:20,boxShadow:"0 1px 6px rgba(0,0,0,0.06)",width:"100%",boxSizing:"border-box"}}>
           <div style={{marginBottom:12}}>
             <label style={{fontSize:12,fontWeight:700,color:"#64748B",textTransform:"uppercase",display:"block",marginBottom:4}}>Task Title *</label>
             <input value={form.title} onChange={e => setForm(f => ({...f,title:e.target.value}))} placeholder="e.g. Submit Goldman application"
@@ -305,8 +308,19 @@ function TodoPage({ todos, onAdd, onToggle, onDelete }) {
           <div style={{marginBottom:16}}>
             <label style={{fontSize:12,fontWeight:700,color:"#64748B",textTransform:"uppercase",display:"block",marginBottom:4}}>Notes (optional)</label>
             <textarea value={form.notes} onChange={e => setForm(f => ({...f,notes:e.target.value}))} rows={2} placeholder="Any extra details..."
-              style={{width:"100%",border:"1.5px solid #E2E8F0",borderRadius:8,padding:"10px 12px",fontSize:14,outline:"none",resize:"vertical",boxSizing:"border-box"}} />
+    style={{width:"100%",border:"1.5px solid #E2E8F0",borderRadius:8,padding:"10px 12px",fontSize:14,outline:"none",resize:"vertical",boxSizing:"border-box"}} />
           </div>
+          <div style={{marginBottom:16,display:"flex",alignItems:"center",gap:10,padding:"12px 14px",background:"#F8FAFC",borderRadius:10,border:"1.5px solid #E2E8F0",cursor:"pointer"}}
+  onClick={() => setForm(f => ({...f, is_weekly: !f.is_weekly}))}>
+            <div style={{width:20,height:20,borderRadius:6,border:`2px solid ${form.is_weekly ? "#1E3A5F" : "#CBD5E1"}`,background:form.is_weekly ? "#1E3A5F" : "white",display:"flex",alignItems:"center",justifyContent:"center",transition:"all 0.15s",flexShrink:0}}>
+    {form.is_weekly && <span style={{color:"white",fontSize:13,fontWeight:800}}>✓</span>}
+            </div>
+          <div>
+            <div style={{fontSize:13,fontWeight:700,color:"#0F172A"}}>🔁 Repeats every week</div>
+            <div style={{fontSize:11,color:"#94A3B8",marginTop:1}}>When ticked off, a new copy appears next week automatically</div>
+              </div>
+          </div>
+          
           <div style={{display:"flex",gap:10,justifyContent:"flex-end"}}>
             <button onClick={() => setShowForm(false)}
               style={{padding:"9px 18px",borderRadius:8,border:"1.5px solid #E2E8F0",background:"white",fontSize:13,fontWeight:600,cursor:"pointer",color:"#64748B"}}>
@@ -637,6 +651,23 @@ const addTodo = async (todo) => {
 const toggleTodo = async (id, is_done) => {
   await supabase.from("todos").update({ is_done }).eq("id", id);
   setTodos(t => t.map(x => x.id === id ? { ...x, is_done } : x));
+
+  if (is_done) {
+    const task = todos.find(t => t.id === id);
+    if (task?.is_weekly && task.deadline) {
+      const newDeadline = new Date(task.deadline);
+      newDeadline.setDate(newDeadline.getDate() + 7);
+      const newTask = {
+        title: task.title,
+        notes: task.notes,
+        deadline: newDeadline.toISOString().split("T")[0],
+        is_done: false,
+        is_weekly: true,
+      };
+      const { data } = await supabase.from("todos").insert([newTask]).select();
+      if (data) setTodos(t => [...t, data[0]]);
+    }
+  }
 };
 
 const deleteTodo = async (id) => {
@@ -997,14 +1028,14 @@ const urgentTodos = todos.filter(t => { const d = daysUntil(t.deadline); return 
 
           {/* ─── TODOS PAGE ────────────────────────────── */}
 {page === "todos" && (
-  <div style={{width:"100%"}}>
+  <div style={{width:"100%",maxWidth:"100%",boxSizing:"border-box"}}>
     <TodoPage todos={todos} onAdd={addTodo} onToggle={toggleTodo} onDelete={deleteTodo} />
   </div>
 )}
 
           {/* ─── MOTIVATION PAGE ────────────────────────────── */}
           {page === "calendar" && (
-            <div style={{width:"100%"}}>
+            <div style={{width:"100%",maxWidth:"100%",boxSizing:"border-box"}}>
               {/* Date + Header */}
               <div style={{marginBottom:24}}>
                 <div style={{fontSize:13,color:"#94A3B8",fontWeight:600}}>
